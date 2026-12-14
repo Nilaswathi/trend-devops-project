@@ -1,0 +1,9 @@
+.git
+.gitignore
+README.md
+Dockerfile
+.dockerignore
+terraform/
+k8s/
+Jenkinsfile
+*.log
