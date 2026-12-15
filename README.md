@@ -44,7 +44,7 @@ Web server configuration practice
 
 Reverse proxy and load balancer setup
 
-The goal is to simulate real-world deployment scenarios using already built application files.
+The goal is to simulate real-world deployment scenarios using already built application filess.
 
 ❓ Why is there NO package.json?
 
