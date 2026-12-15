@@ -1,9 +1,8 @@
-
 pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = 'nilavarasan/trend-app'
+        DOCKERHUB_REPO = 'nilavarasan/trend-app'
         AWS_REGION = 'us-east-1'
         EKS_CLUSTER = 'trend-devops-eks'
         K8S_NAMESPACE = 'default'
@@ -21,25 +20,30 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 sh '''
-                    docker build -t ${DOCKER_IMAGE}:${BUILD_NUMBER} .
-                    docker tag ${DOCKER_IMAGE}:${BUILD_NUMBER} ${DOCKER_IMAGE}:latest
+                    docker build \
+                    -t ${DOCKERHUB_REPO}:${BUILD_NUMBER} \
+                    -t ${DOCKERHUB_REPO}:latest .
                 '''
             }
         }
 
         stage('Push to DockerHub') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_PASS'
-                )]) {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
                     sh '''
                         set +x
                         echo "$DOCKER_PASS" | docker login \
-                            -u "$DOCKER_USER" --password-stdin
-                        docker push ${DOCKER_IMAGE}:${BUILD_NUMBER}
-                        docker push ${DOCKER_IMAGE}:latest
+                        -u "$DOCKER_USER" --password-stdin
+
+                        docker push ${DOCKERHUB_REPO}:${BUILD_NUMBER}
+                        docker push ${DOCKERHUB_REPO}:latest
+
                         docker logout
                     '''
                 }
@@ -50,8 +54,8 @@ pipeline {
             steps {
                 sh '''
                     aws eks update-kubeconfig \
-                        --region ${AWS_REGION} \
-                        --name ${EKS_CLUSTER}
+                    --region ${AWS_REGION} \
+                    --name ${EKS_CLUSTER}
                 '''
             }
         }
@@ -60,11 +64,11 @@ pipeline {
             steps {
                 sh '''
                     kubectl set image deployment/${DEPLOYMENT_NAME} \
-                        ${CONTAINER_NAME}=${DOCKER_IMAGE}:${BUILD_NUMBER} \
-                        -n ${K8S_NAMESPACE}
+                    ${CONTAINER_NAME}=${DOCKERHUB_REPO}:${BUILD_NUMBER} \
+                    -n ${K8S_NAMESPACE}
 
                     kubectl rollout status deployment/${DEPLOYMENT_NAME} \
-                        -n ${K8S_NAMESPACE} --timeout=300s
+                    -n ${K8S_NAMESPACE} --timeout=300s
                 '''
             }
         }
@@ -72,11 +76,10 @@ pipeline {
 
     post {
         success {
-            echo 'Docker image pushed and application deployed successfully to EKS.'
+            echo 'Trend application successfully deployed to AWS EKS!'
         }
         failure {
-            echo 'CI/CD pipeline failed. Check the stage logs.'
+            echo 'Trend CI/CD pipeline failed. Check the Jenkins console output.'
         }
     }
 }
-
